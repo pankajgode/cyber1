@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Guardian AI Detector",
+  "version": "1.0",
+  "description": "Detects AI tools in browser tabs",
+  "permissions": [
+    "tabs",
+    "activeTab",
+    "storage",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "http://localhost:5000/*",
+    "https://*.openai.com/*",
+    "https://*.chatgpt.com/*",
+    "https://*.claude.ai/*",
+    "https://*.deepseek.com/*",
+    "https://*.google.com/*",
+    "https://*.gemini.google.com/*",
+    "https://*.anthropic.com/*",
+    "https://*.perplexity.ai/*",
+    "https://*.copilot.microsoft.com/*",
+    "https://*.mistral.ai/*",
+    "https://*.you.com/*",
+    "https://*.poe.com/*",
+    "https://*.character.ai/*",
+    "https://*.huggingface.co/*",
+    "https://*.replicate.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Guardian AI Detector"
+  }
+}
