@@ -218,16 +218,20 @@ class GuardianUI:
         
         [bold green]Commands:[/bold green]
         • guardian discover   - Find all running AI models
+        • guardian map        - Map sub-agents under each main agent
+        • guardian inspect    - Track actions, perms, risk, alerts
+        • guardian risk       - Calculate risk scores
+        • guardian alerts     - Show unauthorized-action alerts
         • guardian scan       - Scan permissions for a model
         • guardian monitor    - Start continuous monitoring
-        • guardian add        - Manually add an AI model
         • guardian help       - Show this help message
         
-        [bold cyan]Features:[/bold cyan]
-        • 🌐 Browser Extension - Detects ChatGPT, Claude, DeepSeek
-        • 🖥️  Process Detection - Finds desktop AI apps
-        • 🔐 Permission Analysis - Checks for unauthorized actions
-        • 🧠 Self-Learning - RAG-based threat detection
+        [bold cyan]Shadow AI focus:[/bold cyan]
+        • Sub-agent mapping under each main agent
+        • Action + target tracking
+        • Permission checks
+        • Risk scoring (0-100)
+        • Alerts on unauthorized actions
             """,
             title="🤖 Guardian Agent",
             border_style="cyan",
@@ -245,3 +249,165 @@ class GuardianUI:
             task = progress.add_task("[cyan]🔐 Scanning permissions...", total=None)
             time.sleep(1.5)
             progress.update(task, completed=True)
+
+    @staticmethod
+    def display_subagent_map(trees: List[Dict]):
+        """Show main agent → sub-agent hierarchy."""
+        console.print(Panel.fit(
+            "Shadow AI — Sub-Agent Map",
+            style="bold cyan",
+            border_style="cyan",
+        ))
+        if not trees:
+            console.print("[yellow]No agents mapped yet[/yellow]")
+            return
+
+        for tree in trees:
+            parent = tree.get('parent') or {}
+            subs = tree.get('sub_agents') or []
+            console.print(
+                f"\n[bold]{parent.get('model_name', '?')}[/bold] "
+                f"[dim](id={parent.get('id')}, type={parent.get('model_type')})[/dim]"
+            )
+            if not subs:
+                console.print("  [dim](no sub-agents)[/dim]")
+                continue
+            table = Table(box=box.SIMPLE, show_header=True, header_style="bold magenta")
+            table.add_column("Sub-Agent")
+            table.add_column("Role")
+            table.add_column("Framework")
+            table.add_column("Granted Permissions")
+            for s in subs:
+                perms = ', '.join(s.get('granted_permissions') or []) or '-'
+                table.add_row(
+                    s.get('name', '?'),
+                    s.get('role', ''),
+                    s.get('framework', ''),
+                    perms,
+                )
+            console.print(table)
+
+    @staticmethod
+    def display_actions(actions: List[Dict], title: str = "Tracked Actions"):
+        console.print(Panel.fit(title, style="bold cyan", border_style="cyan"))
+        if not actions:
+            console.print("[yellow]No actions tracked[/yellow]")
+            return
+        table = Table(box=box.ROUNDED, show_header=True, header_style="bold white")
+        table.add_column("Action")
+        table.add_column("Target")
+        table.add_column("Auth?")
+        table.add_column("Risk pts")
+        table.add_column("When")
+        for a in actions:
+            auth = a.get('is_authorized', False)
+            auth_txt = "[green]yes[/green]" if auth else "[red]NO[/red]"
+            table.add_row(
+                str(a.get('action', '')),
+                str(a.get('target', ''))[:40],
+                auth_txt,
+                str(a.get('risk_points', 0)),
+                str(a.get('detected_at', ''))[:19],
+            )
+        console.print(table)
+
+    @staticmethod
+    def display_risk(risk: Dict):
+        console.print(Panel.fit("Risk Score", style="bold cyan", border_style="cyan"))
+        if risk.get('all'):
+            for item in risk['all']:
+                GuardianUI._print_one_risk(item)
+            return
+        if risk.get('error'):
+            console.print(f"[red]{risk['error']}[/red]")
+            return
+        GuardianUI._print_one_risk(risk)
+
+    @staticmethod
+    def _print_one_risk(risk: Dict):
+        level = (risk.get('level') or 'low').lower()
+        style = {
+            'critical': 'bold red',
+            'high': 'red',
+            'medium': 'yellow',
+            'low': 'green',
+        }.get(level, 'white')
+        console.print(
+            f"[{style}]Score: {risk.get('score', 0)}  |  Level: {level.upper()}[/{style}]"
+        )
+        factors = risk.get('factors') or {}
+        if factors:
+            console.print(f"[dim]factors: {factors}[/dim]")
+        for sub in risk.get('sub_agent_risks') or []:
+            console.print(
+                f"  sub#{sub.get('sub_agent_id')}: "
+                f"{sub.get('score')} ({sub.get('level')}) "
+                f"— {sub.get('factors', {}).get('label', '')}"
+            )
+
+    @staticmethod
+    def display_alerts(alerts: List[Dict]):
+        console.print(Panel.fit("Unauthorized Action Alerts", style="bold red", border_style="red"))
+        if not alerts:
+            console.print("[green]No pending alerts[/green]")
+            return
+        for a in alerts:
+            sev = (a.get('severity') or 'medium').upper()
+            console.print(
+                f"[red]#{a.get('id')} [{sev}][/red] {a.get('message')}\n"
+                f"  [dim]{a.get('created_at', '')}[/dim]"
+            )
+
+    @staticmethod
+    def display_live_agents(trees: List[Dict]):
+        """Show currently working main agents and their sub-agents."""
+        console.print(Panel.fit(
+            "LIVE — Agents working on your system (Desktop + Browser)",
+            style="bold green",
+            border_style="green",
+        ))
+        if not trees:
+            console.print(
+                "[yellow]No AI agents currently detected as working.[/yellow]\n"
+                "[dim]Desktop: run ChatGPT/Claude app or Ollama\n"
+                "Browser: start python extension_server.py + open ChatGPT/Claude/Gemini "
+                "with the Chrome extension[/dim]"
+            )
+            return
+
+        desktop_n = len([t for t in trees if (t.get('parent') or {}).get('channel') == 'Desktop'])
+        browser_n = len([t for t in trees if (t.get('parent') or {}).get('channel') == 'Browser'])
+        console.print(
+            f"[bold]{len(trees)} main agent(s) working[/bold]  "
+            f"[dim]Desktop: {desktop_n} | Browser: {browser_n}[/dim]\n"
+        )
+
+        for tree in trees:
+            parent = tree.get('parent') or {}
+            subs = tree.get('sub_agents') or []
+            working = tree.get('working_sub_agents') or []
+            idle = tree.get('idle_sub_agents') or []
+            channel = parent.get('channel') or 'Unknown'
+            channel_style = 'magenta' if channel == 'Browser' else 'cyan'
+
+            console.print(
+                f"[bold {channel_style}]MAIN [{channel}]:[/bold {channel_style}] "
+                f"{parent.get('model_name')}  "
+                f"[green]WORKING[/green]  "
+                f"[dim]pid={parent.get('pid')} source={parent.get('source')}[/dim]"
+            )
+            if parent.get('url'):
+                console.print(f"  [dim]url: {parent.get('url')}[/dim]")
+            console.print(
+                f"  Sub-agents: {len(subs)} total | "
+                f"[green]{len(working)} working[/green] | "
+                f"[dim]{len(idle)} idle[/dim]"
+            )
+            console.print()
+
+        # One consolidated SUB-AGENT TABLE for all live mains
+        from src.realtime_monitor import build_subagent_table, build_suspicious_table
+        console.print(build_subagent_table(trees, title='SUB-AGENT TABLE (live)'))
+        console.print()
+        console.print(build_suspicious_table(trees, title='SUSPICIOUS ACTIVITIES (by Agent + Sub-Agent)'))
+        console.print()

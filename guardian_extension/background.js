@@ -237,5 +237,32 @@ chrome.tabs.query({}, (tabs) => {
   }
 });
 
+// ============================================
+// PERIODIC SYNC (Every 10 seconds)
+// ============================================
+setInterval(() => {
+  chrome.tabs.query({}, (tabs) => {
+    for (const tab of tabs) {
+      if (tab.url && tab.url !== 'chrome://newtab/' && tab.url !== 'about:blank') {
+        const aiSite = isAIWebsite(tab.url);
+        if (aiSite) {
+          if (!detectedAIs[tab.id]) {
+            detectedAIs[tab.id] = {
+              name: aiSite.name,
+              url: tab.url,
+              title: tab.title || '',
+              detected_at: new Date().toISOString()
+            };
+          }
+          // Periodically send 'add' as a heartbeat in case Python server restarted
+          sendToPythonTool('add', aiSite.name, tab.id, tab.url, tab.title);
+        }
+      }
+    }
+    const count = Object.keys(detectedAIs).length;
+    chrome.action.setBadgeText({ text: count > 0 ? count.toString() : '' });
+  });
+}, 10000);
+
 console.log('🛡️ Guardian AI Detector Extension Started!');
 console.log('📋 Watching for AI tools in real-time...');

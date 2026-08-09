@@ -3,6 +3,10 @@ Simple Flask server to receive AI detections from Chrome extension
 and integrate with Guardian Agent database
 """
 
+import sys
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from datetime import datetime
@@ -88,7 +92,7 @@ def detect_ai():
     """Receive AI detection from browser extension"""
     try:
         data = request.json
-        
+        action = data.get('action', 'add')
         model_name = data.get('model_name')
         url = data.get('url')
         title = data.get('title', '')
@@ -96,6 +100,19 @@ def detect_ai():
         
         if not model_name:
             return jsonify({'status': 'error', 'message': 'No model name provided'}), 400
+            
+        global detected_models
+        if action == 'remove':
+            detected_models = [
+                m for m in detected_models 
+                if not (m.get('tab_id') == tab_id or (m.get('model_name') == model_name and m.get('url') == url))
+            ]
+            print(f"❌ AI Removed: {model_name} (tab {tab_id})")
+            return jsonify({
+                'status': 'success', 
+                'message': f'AI removed: {model_name}',
+                'total': len(detected_models)
+            })
         
         # Check if already detected (avoid duplicates)
         if not any(m.get('url') == url for m in detected_models):
